@@ -14,6 +14,7 @@ Live (nach Aktivierung von GitHub Pages): `https://intelligentresponder-max.gith
   assets/css/           Design-Tokens (theme.css) + Komponenten (components.css)
   assets/js/            api.js (Backend-Anbindung), onboarding.js (Formularlogik), qrcode.js
   apps-script/Code.gs   Referenzcode fürs Google-Apps-Script-Backend
+  apps-script/Video.gs  Backend-Teil für große Videos
 ```
 
 ## Setup – 3 Schritte
@@ -52,8 +53,8 @@ Knopf „Video hochladen“ auf der Startseite, Direktlink: `https://intelligent
 
 - Bis zu 3 Videos, je max. 300 MB. Sie werden in 4-MB-Stücken übertragen und landen im Drive-Ordner der Anfrage (`S4S-…`).
 - Auf jeder Seite nutzbar: `video-upload.css`, `api.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
-- Backend: aktuellen `Code.gs` einfügen, unter **Dienste (+)** die **Drive API** hinzufügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
-- Grenzen anpassen: `PUB_MAX_VIDEO*` in `Code.gs` und `MAX_*` in `assets/js/video-upload.js`.
+- Backend: `Code.gs` und `Video.gs` als zwei Dateien einfügen, unter **Dienste (+)** die **Drive API** hinzufügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
+- Grenzen anpassen: `VIDEO_*` in `apps-script/Video.gs` und `MAX_*` in `assets/js/video-upload.js`.
 
 ## Limits
 

@@ -13,10 +13,7 @@
  *      SHEET_ID          = <ID eines Google Sheets fürs Log> (optional, sonst wird eins erstellt)
  *      ANTHROPIC_API_KEY = <API-Key für die automatische Modellerkennung (nur Werkstatt)>
  *      ANTHROPIC_MODEL   = <optional, Standard: claude-sonnet-5-5>
- * 3. appsscript.json: Scopes "https://www.googleapis.com/auth/drive",
- *    "https://www.googleapis.com/auth/spreadsheets" und
- *    "https://www.googleapis.com/auth/script.external_request" ergänzen.
- *    Für den Video-Upload zusätzlich: Editor > Dienste (+) > "Drive API" hinzufügen.
+ * 3. appsscript.json: Scope "https://www.googleapis.com/auth/script.external_request" ergänzen.
  * 4. Bereitstellen > Bereitstellungen verwalten > Bearbeiten > Neue Version
  *      - Ausführen als: Ich
  *      - Zugriff: Jeder
@@ -50,10 +47,10 @@ function doPost(e) {
 
     // Oeffentlicher Upload (Landing Page): kein Zugangscode, dafuer Kontakt-Pflicht,
     // Spam-Falle, Token pro Anfrage und Limits - siehe handlePub*.
+    const video = handleVideo(body, props); // große Videos, siehe Video.gs
+    if (video) return jsonOut(video);
     if (body.action === "pubInit")     return jsonOut(handlePubInit(body, props));
     if (body.action === "pubUpload")   return jsonOut(handlePubUpload(body, props));
-    if (body.action === "pubVideoStart") return jsonOut(handlePubVideoStart(body, props));
-    if (body.action === "pubVideoChunk") return jsonOut(handlePubVideoChunk(body));
     if (body.action === "pubFinalize") return jsonOut(handlePubFinalize(body, props));
 
     const validCode = props.getProperty("ACCESS_CODE");
@@ -255,10 +252,6 @@ const PUB_MESSENGERS = ["WhatsApp", "Telegram", "Signal"];
 const PUB_MAX_FILES = 20;
 const PUB_MAX_PER_CONTACT_HOUR = 3;
 const PUB_MAX_PER_HOUR = 60;
-const PUB_MAX_VIDEOS = 3;                  // große Videos pro Anfrage
-const PUB_MAX_VIDEO_MB = 300;              // pro Video
-const PUB_MAX_VIDEO_MB_6H = 3000;          // alle Videos zusammen in 6 Stunden (schützt den Drive-Speicher)
-const PUB_CHUNK_BYTES = 4 * 1024 * 1024;   // muss ein Vielfaches von 256 KB sein, gleich wie in video-upload.js
 const PUB_MAX_BASE64 = 72 * 1024 * 1024; // entspricht ca. 50 MB Rohdaten
 
 // Text säubern, kürzen und gegen Formel-Einschleusung im Sheet absichern
@@ -298,8 +291,7 @@ function pubDigest(s) {
 }
 
 // Zähler mit Obergrenze; false = Limit erreicht (oder Sperre nicht bekommen)
-function pubHit(key, max, ttlSeconds, amount) {
-  const add = amount || 1;
+function pubHit(key, max, ttlSeconds) {
   const cache = CacheService.getScriptCache();
   const lock = LockService.getScriptLock();
   try {
@@ -309,8 +301,8 @@ function pubHit(key, max, ttlSeconds, amount) {
   }
   try {
     const n = parseInt(cache.get(key) || "0", 10);
-    if (n + add > max) return false;
-    cache.put(key, String(n + add), ttlSeconds);
+    if (n >= max) return false;
+    cache.put(key, String(n + 1), ttlSeconds);
     return true;
   } finally {
     lock.releaseLock();
@@ -372,122 +364,7 @@ function handlePubUpload(body, props) {
   }, props);
 }
 
-/* ---- Große Videos: in Stücken direkt in den Drive-Ordner ----------- */
-/* Ein einzelner Apps-Script-Aufruf fasst höchstens ca. 50 MB. Deshalb   */
-/* öffnet pubVideoStart bei Drive einen fortsetzbaren Upload, und        */
-/* pubVideoChunk reicht ihn Stück für Stück weiter. Die Upload-Adresse   */
-/* bleibt auf dem Server, der Browser bekommt sie nie zu sehen.          */
-function handlePubVideoStart(body, props) {
-  const s = pubLoad(body);
-  if (!s) return { error: "Anfrage abgelaufen. Bitte Seite neu laden und noch einmal senden." };
-
-  const f = body.file || {};
-  const mime = String(f.mimeType || "");
-  const size = Number(f.size);
-  if (!/^video\/[\w.+-]+$/.test(mime)) return { error: "Bitte nur Videos hochladen." };
-  if (!(size > 0) || Math.floor(size) !== size) return { error: "Die Videodatei ist leer." };
-  if (size > PUB_MAX_VIDEO_MB * 1024 * 1024) return { error: "Das Video ist größer als " + PUB_MAX_VIDEO_MB + " MB." };
-  if ((s.videos || 0) >= PUB_MAX_VIDEOS) return { error: "Maximal " + PUB_MAX_VIDEOS + " Videos pro Anfrage." };
-
-  const folders = DriveApp.getFolderById(props.getProperty("DRIVE_FOLDER_ID")).getFoldersByName(body.submissionId);
-  if (!folders.hasNext()) return { error: "Unbekannte Submission-ID." };
-
-  if (!pubHit("rl:videomb", PUB_MAX_VIDEO_MB_6H, 21600, Math.ceil(size / 1048576))) {
-    return { error: "Gerade werden zu viele Videos hochgeladen. Bitte später noch einmal versuchen." };
-  }
-
-  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true", {
-    method: "post",
-    contentType: "application/json; charset=UTF-8",
-    headers: {
-      Authorization: "Bearer " + ScriptApp.getOAuthToken(),
-      "X-Upload-Content-Type": mime,
-      "X-Upload-Content-Length": String(size),
-    },
-    payload: JSON.stringify({
-      name: pubCell(f.filename, 100).replace(/^'/, "") || "video",
-      mimeType: mime,
-      parents: [folders.next().getId()],
-    }),
-    muteHttpExceptions: true,
-  });
-  const url = pubHeader(res, "Location");
-  if (res.getResponseCode() !== 200 || !url) {
-    console.error("Drive-Upload-Start: " + res.getResponseCode() + " " + res.getContentText());
-    return { error: "Google Drive hat den Upload nicht angenommen (HTTP " + res.getResponseCode() + ")." };
-  }
-
-  s.videos = (s.videos || 0) + 1;
-  pubSave(body.submissionId, s);
-
-  const uploadId = Utilities.getUuid();
-  pubSaveVideo(uploadId, { sub: body.submissionId, url: url, size: size, next: 0, done: false });
-  return { uploadId: uploadId, next: 0 };
-}
-
-function handlePubVideoChunk(body) {
-  if (!pubLoad(body)) return { error: "Anfrage abgelaufen. Bitte Seite neu laden und noch einmal senden." };
-  const raw = CacheService.getScriptCache().get("vid:" + body.uploadId);
-  const v = raw ? JSON.parse(raw) : null;
-  if (!v || v.sub !== body.submissionId) return { error: "Upload abgelaufen. Bitte Seite neu laden und noch einmal senden." };
-
-  // Stück schon angekommen (z. B. Antwort ging im Funkloch verloren): nur den Stand melden
-  if (v.done || body.offset !== v.next) return { next: v.next, done: v.done };
-
-  const expected = Math.min(PUB_CHUNK_BYTES, v.size - v.next);
-  const b64 = String(body.base64 || "");
-  if (b64.length > Math.ceil(PUB_CHUNK_BYTES / 3) * 4) return { error: "Videostück ist zu groß." };
-  const bytes = Utilities.base64Decode(b64);
-  if (bytes.length !== expected) return { error: "Videostück ist unvollständig." };
-
-  let res = pubDrivePut(v.url, "bytes " + v.next + "-" + (v.next + bytes.length - 1) + "/" + v.size, bytes);
-  if (res.getResponseCode() >= 500) res = pubDrivePut(v.url, "bytes */" + v.size, null); // Stand bei Drive abfragen
-
-  const code = res.getResponseCode();
-  if (code === 200 || code === 201) {
-    v.next = v.size;
-    v.done = true;
-  } else if (code === 308) {
-    const m = /-(\d+)$/.exec(pubHeader(res, "Range"));
-    v.next = m ? Number(m[1]) + 1 : 0;
-  } else if (code < 500) {
-    console.error("Drive-Upload-Stück: " + code + " " + res.getContentText());
-    return { error: "Google Drive hat den Upload abgebrochen (HTTP " + code + ")." };
-  }
-  pubSaveVideo(body.uploadId, v);
-  return { next: v.next, done: v.done };
-}
-
-function pubDrivePut(url, range, bytes) {
-  const opt = {
-    method: "put",
-    headers: { "Content-Range": range },
-    followRedirects: false, // 308 heißt hier "weiter", nicht "Umleitung"
-    muteHttpExceptions: true,
-  };
-  if (bytes) {
-    opt.contentType = "application/octet-stream";
-    opt.payload = bytes;
-  }
-  return UrlFetchApp.fetch(url, opt);
-}
-
-function pubHeader(res, name) {
-  const h = res.getHeaders();
-  for (const k in h) if (k.toLowerCase() === name.toLowerCase()) return String(h[k]);
-  return "";
-}
-
-function pubSaveVideo(uploadId, v) {
-  CacheService.getScriptCache().put("vid:" + uploadId, JSON.stringify(v), 21600);
-}
-
 function handlePubFinalize(body, props) {
-  // Schon abgeschlossen, nur die Antwort kam nicht an: keine zweite Zeile schreiben
-  const raw = CacheService.getScriptCache().get("sub:" + body.submissionId);
-  const prev = raw ? JSON.parse(raw) : null;
-  if (prev && prev.done && prev.token === body.token) return { ref: body.submissionId };
-
   const s = pubLoad(body);
   if (!s) return { error: "Anfrage abgelaufen. Bitte Seite neu laden und noch einmal senden." };
 

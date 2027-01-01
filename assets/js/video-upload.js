@@ -1,15 +1,15 @@
 /* Sneaks4Seek – Video-Upload-Fenster
    Öffnet sich über jeden Knopf mit dem Attribut data-video-upload oder über
    den Link-Zusatz #video. Große Videos gehen in 4-MB-Stücken an
-   apps-script/Code.gs (pubInit / pubVideoStart / pubVideoChunk / pubFinalize)
+   apps-script/Code.gs + Video.gs (pubInit / pubVideoStart / pubVideoChunk / pubFinalize)
    und landen im Google-Drive-Ordner der Anfrage.
    APPS_SCRIPT_URL kommt aus assets/js/api.js. */
 (function () {
   "use strict";
 
-  const MAX_VIDEOS = 3;                 // gleich wie PUB_MAX_VIDEOS in Code.gs
-  const MAX_VIDEO_MB = 300;             // gleich wie PUB_MAX_VIDEO_MB
-  const CHUNK_BYTES = 4 * 1024 * 1024;  // gleich wie PUB_CHUNK_BYTES
+  const MAX_VIDEOS = 3;                 // gleich wie VIDEO_MAX_COUNT in Video.gs
+  const MAX_VIDEO_MB = 300;             // gleich wie VIDEO_MAX_MB
+  const CHUNK_BYTES = 4 * 1024 * 1024;  // gleich wie VIDEO_CHUNK
   const RETRY_WAITS = [1000, 3000, 8000, 15000]; // Pausen bei Funkloch (ms)
 
   const TYPES = {
