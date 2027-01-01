@@ -1,0 +1,61 @@
+/* Sneaks4Seek – Video-Upload-Fenster (nutzt theme.css + components.css) */
+
+.vu{
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sock);
+  color: var(--ink);
+  overflow-y: auto;
+}
+.vu::backdrop{ background: rgba(27,24,21,.65); }
+
+.vu-head{
+  position: sticky; top: 0; z-index: 2;
+  display:flex; align-items:center; justify-content:space-between; gap: 12px;
+  padding: 14px 20px;
+  background: var(--sock);
+  border-bottom: 2px dashed var(--line);
+}
+.vu-head h2{ font-size: 22px; margin: 0; }
+.vu-close{
+  width: 44px; height: 44px; flex: none;
+  border: 2px solid var(--ink); border-radius: 50%;
+  background: transparent; color: var(--ink);
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.vu-close:focus-visible{ outline: 3px solid var(--stamp); outline-offset: 2px; }
+
+.vu-body{ padding: 18px 20px 22px; }
+.vu-body h3{ font-size: 15px; margin: 22px 0 10px; }
+.vu-body h3:first-child{ margin-top: 0; }
+
+.vu-drop{ display:block; position:relative; text-transform:none; letter-spacing:normal; margin:0; padding: 22px 16px; }
+.vu .vu-drop input[type="file"]{ display:block; position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.vu-drop:focus-within, .vu-drop.over{ outline: 3px solid var(--stamp); outline-offset: 2px; }
+.vu-drop strong{ display:block; font-family: var(--body); font-size: 15px; }
+.vu .upload-hint{ color: #6b6459; margin-bottom: 0; }
+
+.vu-list{ list-style:none; margin: 12px 0 0; padding: 0; display:grid; gap: 8px; }
+.vu-list li{
+  display:flex; align-items:center; gap: 12px;
+  border: 2px solid var(--ink); border-radius: 10px; padding: 8px;
+}
+.vu-list video{ width: 64px; height: 64px; flex:none; object-fit: cover; border-radius: 6px; background: var(--ink); }
+.vu-list .vu-name{ flex:1; min-width:0; font-size: 14px; overflow-wrap:anywhere; }
+.vu-list small{ display:block; font-family: var(--mono); font-size: 12px; color: #6b6459; }
+.vu-list .vu-close{ border-color: var(--stamp); color: var(--stamp); }
+
+.vu .consent{ margin-top: 10px; }
+.vu .consent input{ width: 20px; height: 20px; flex: none; margin-top: 0; }
+.vu .consent label{ text-transform:none; letter-spacing:normal; font-family: var(--body); font-size: 13px; margin:0; }
+
+.vu .hp-field{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.vu .btn{ margin-top: 20px; }
+.vu .status-msg{ color: #6b6459; }
+.vu fieldset{ border:0; margin:0; padding:0; min-width:0; }
+.vu fieldset:disabled{ opacity:.55; }
+.vu-done{ text-align:center; padding: 20px 0; }
+.vu [hidden]{ display:none !important; }

@@ -46,6 +46,15 @@ Im Repo unter **Settings → Pages**: Branch `main`, Ordner `/ (root)` auswähle
 
 Der Code-Gate im Onboarding-Formular ist ein **Soft-Gate im Frontend** (blendet das Formular erst nach Eingabe ein). Die eigentliche Prüfung passiert **serverseitig** in `Code.gs` bei jedem `init`/`upload`/`finalize`-Aufruf – ein falscher Code wird dort abgelehnt, unabhängig vom Frontend. Da GitHub Pages nur statisches Hosting ist, ist das die pragmatischste Lösung ohne eigenen Server/echtes Login.
 
+## 🎥 Video-Upload-Fenster
+
+Knopf „Video hochladen“ auf der Startseite, Direktlink: `https://intelligentresponder-max.github.io/Sneaks4seek/#video`
+
+- Bis zu 3 Videos, je max. 300 MB. Sie werden in 4-MB-Stücken übertragen und landen im Drive-Ordner der Anfrage (`S4S-…`).
+- Auf jeder Seite nutzbar: `video-upload.css`, `api.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
+- Backend: aktuellen `Code.gs` einfügen, unter **Dienste (+)** die **Drive API** hinzufügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
+- Grenzen anpassen: `PUB_MAX_VIDEO*` in `Code.gs` und `MAX_*` in `assets/js/video-upload.js`.
+
 ## Limits
 
 - Bilder: max. 10, je max. 20 MB
