@@ -4,7 +4,7 @@
 // api.js mit toter URL hätte echten Verkäufern das Onboarding lautlos
 // kaputt gemacht, ohne dass irgendwer online davon etwas gemerkt hätte.
 // Offline-Fallback bleibt erhalten (Cache nur, wenn das Netzwerk fehlschlägt).
-const CACHE = 'sneaks4seek-v9';
+const CACHE = 'sneaks4seek-v10';
 const ASSETS = [
   '/Sneaks4seek/',
   '/Sneaks4seek/index.html',
@@ -35,6 +35,8 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  // Uploads und fremde Server nie anfassen oder zwischenspeichern
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request).then(response => {
       if (response && response.status === 200) {

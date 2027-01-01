@@ -1,7 +1,7 @@
 {
   "name": "Sneaks4Seek",
   "short_name": "Sneaks4Seek",
-  "description": "Sneaker einreichen: Formular ausfüllen, Fotos hochladen, QR-Beleg erhalten",
+  "description": "Sneaker verkaufen: Fotos oder Video hochladen, Angebot bekommen",
   "start_url": "/Sneaks4seek/",
   "scope": "/Sneaks4seek/",
   "display": "standalone",
@@ -9,7 +9,10 @@
   "background_color": "#C4A67A",
   "theme_color": "#1B1815",
   "lang": "de",
-  "categories": ["shopping", "lifestyle"],
+  "categories": [
+    "shopping",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23C4A67A'/><text y='320' x='50' font-size='300' font-family='serif'>👟</text></svg>",
@@ -21,11 +24,28 @@
   "screenshots": [],
   "shortcuts": [
     {
-      "name": "Code eingeben",
-      "short_name": "Start",
-      "description": "Zugangscode eingeben und Sneaker einreichen",
+      "name": "Fotos hochladen",
+      "short_name": "Fotos",
+      "description": "Fotos und Angaben zu deinen Sneakern senden",
       "url": "/Sneaks4seek/onboarding/",
-      "icons": [{ "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23C4A67A'/><text y='320' x='50' font-size='300' font-family='serif'>👟</text></svg>", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23C4A67A'/><text y='320' x='50' font-size='300' font-family='serif'>👟</text></svg>",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Video hochladen",
+      "short_name": "Video",
+      "description": "Video von deinen Sneakern senden",
+      "url": "/Sneaks4seek/#video",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23C4A67A'/><text y='320' x='50' font-size='300' font-family='serif'>👟</text></svg>",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
