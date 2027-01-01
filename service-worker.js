@@ -4,7 +4,7 @@
 // api.js mit toter URL hätte echten Verkäufern das Onboarding lautlos
 // kaputt gemacht, ohne dass irgendwer online davon etwas gemerkt hätte.
 // Offline-Fallback bleibt erhalten (Cache nur, wenn das Netzwerk fehlschlägt).
-const CACHE = 'sneaks4seek-v10';
+const CACHE = 'sneaks4seek-v11';
 const ASSETS = [
   '/Sneaks4seek/',
   '/Sneaks4seek/index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   '/Sneaks4seek/assets/js/onboarding.js',
   '/Sneaks4seek/assets/js/api.js',
   '/Sneaks4seek/assets/css/video-upload.css',
+  '/Sneaks4seek/assets/js/upload-core.js',
   '/Sneaks4seek/assets/js/video-upload.js',
 ];
 
