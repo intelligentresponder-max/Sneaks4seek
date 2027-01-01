@@ -53,7 +53,8 @@ Knopf „Video hochladen“ auf der Startseite, Direktlink: `https://intelligent
 
 - Bis zu 3 Videos, je max. 300 MB. Sie werden in 4-MB-Stücken übertragen und landen im Drive-Ordner der Anfrage (`S4S-…`).
 - Auf jeder Seite nutzbar: `video-upload.css`, `api.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
-- Backend: `Code.gs` und `Video.gs` als zwei Dateien einfügen, unter **Dienste (+)** die **Drive API** hinzufügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
+- Backend: `Code.gs` und `Video.gs` als zwei Dateien einfügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
+- Das Google-Konto, unter dem das Skript läuft, braucht im Upload-Ordner Bearbeiter-Rechte, sonst kommt `Access denied: DriveApp`. Allgemeiner Zugriff bleibt auf „Eingeschränkt“.
 - Grenzen anpassen: `VIDEO_*` in `apps-script/Video.gs` und `MAX_*` in `assets/js/video-upload.js`.
 
 ## Limits

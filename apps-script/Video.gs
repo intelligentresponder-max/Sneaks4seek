@@ -2,7 +2,7 @@
 // Ein Apps-Script-Aufruf fasst höchstens ca. 50 MB. pubVideoStart öffnet deshalb
 // bei Drive einen fortsetzbaren Upload, pubVideoChunk reicht ihn stückweise weiter.
 // Die Upload-Adresse bleibt auf dem Server. Aufruf kommt aus doPost in Code.gs.
-// Voraussetzung: Dienst "Drive API" ist im Projekt hinzugefügt.
+// Voraussetzung: Das Skript-Konto darf im Upload-Ordner schreiben.
 const VIDEO_MAX_COUNT = 3;
 const VIDEO_MAX_MB = 300;
 const VIDEO_MAX_MB_6H = 3000;
