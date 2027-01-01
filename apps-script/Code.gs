@@ -47,6 +47,8 @@ function doPost(e) {
 
     // Oeffentlicher Upload (Landing Page): kein Zugangscode, dafuer Kontakt-Pflicht,
     // Spam-Falle, Token pro Anfrage und Limits - siehe handlePub*.
+    const video = handleVideo(body, props); // große Videos, siehe Video.gs
+    if (video) return jsonOut(video);
     if (body.action === "pubInit")     return jsonOut(handlePubInit(body, props));
     if (body.action === "pubUpload")   return jsonOut(handlePubUpload(body, props));
     if (body.action === "pubFinalize") return jsonOut(handlePubFinalize(body, props));

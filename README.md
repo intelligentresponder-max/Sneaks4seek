@@ -14,6 +14,7 @@ Live (nach Aktivierung von GitHub Pages): `https://intelligentresponder-max.gith
   assets/css/           Design-Tokens (theme.css) + Komponenten (components.css)
   assets/js/            api.js (Backend-Anbindung), onboarding.js (Formularlogik), qrcode.js
   apps-script/Code.gs   Referenzcode fürs Google-Apps-Script-Backend
+  apps-script/Video.gs  Backend-Teil für große Videos
 ```
 
 ## Setup – 3 Schritte
@@ -45,6 +46,16 @@ Im Repo unter **Settings → Pages**: Branch `main`, Ordner `/ (root)` auswähle
 ## Hinweis zum Zugangscode-Schutz
 
 Der Code-Gate im Onboarding-Formular ist ein **Soft-Gate im Frontend** (blendet das Formular erst nach Eingabe ein). Die eigentliche Prüfung passiert **serverseitig** in `Code.gs` bei jedem `init`/`upload`/`finalize`-Aufruf – ein falscher Code wird dort abgelehnt, unabhängig vom Frontend. Da GitHub Pages nur statisches Hosting ist, ist das die pragmatischste Lösung ohne eigenen Server/echtes Login.
+
+## 🎥 Video-Upload-Fenster
+
+Knopf „Video hochladen“ auf der Startseite, Direktlink: `https://intelligentresponder-max.github.io/Sneaks4seek/#video`
+
+- Bis zu 3 Videos, je max. 300 MB. Sie werden in 4-MB-Stücken übertragen und landen im Drive-Ordner der Anfrage (`S4S-…`).
+- Auf jeder Seite nutzbar: `video-upload.css`, `api.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
+- Backend: `Code.gs` und `Video.gs` als zwei Dateien einfügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
+- Das Google-Konto, unter dem das Skript läuft, braucht im Upload-Ordner Bearbeiter-Rechte, sonst kommt `Access denied: DriveApp`. Allgemeiner Zugriff bleibt auf „Eingeschränkt“.
+- Grenzen anpassen: `VIDEO_*` in `apps-script/Video.gs` und `MAX_*` in `assets/js/video-upload.js`.
 
 ## Limits
 
