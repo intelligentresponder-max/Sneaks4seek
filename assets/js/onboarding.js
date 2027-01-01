@@ -1,59 +1,25 @@
 /* Sneaks4Seek – Onboarding-Formular (öffentlich, ohne Zugangscode)
    Kontakt-Pflicht (E-Mail oder Messenger), Datei-Validierung/-Vorschau,
-   Upload- und Submit-Flow gegen apps-script/Code.gs (pubInit / pubUpload / pubFinalize).
-   APPS_SCRIPT_URL kommt aus assets/js/api.js. */
+   Upload- und Submit-Flow gegen apps-script/Code.gs + Video.gs.
+   Braucht vorher api.js und upload-core.js. */
 (function () {
   "use strict";
 
   const MAX_IMAGES = 10;
-  const MAX_VIDEOS = 10;
   const MAX_IMAGE_MB = 20;   // pro Bild (vor dem Verkleinern)
-  const MAX_VIDEO_MB = 50;   // pro Video
   const IMAGE_MAX_PX = 1600; // längste Seite nach dem Verkleinern
 
+  const { MAX_VIDEOS, MAX_VIDEO_MB, api, withRetry, toBase64, sendVideo, resetVideo, isExpired, videoType } = window.S4SUpload;
+
+  let session = null;     // { submissionId, token }, bleibt nach einer Unterbrechung erhalten
+  let sessionFor = "";    // Kontakt, für den die Anfrage angelegt wurde
+  let busy = false;
   let images = [];
   let videos = [];
 
   const $ = (id) => document.getElementById(id);
 
-  // ---------- Server-Aufruf ----------
-  async function callApi(payload) {
-    if (typeof APPS_SCRIPT_URL === "undefined") {
-      throw new Error("Konfiguration fehlt (APPS_SCRIPT_URL).");
-    }
-    const res = await fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" }, // vermeidet CORS-Preflight
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (data && data.error) {
-      const err = new Error(data.error);
-      err.server = true;
-      throw err;
-    }
-    return data;
-  }
-
-  async function callApiRetry(payload) {
-    try {
-      return await callApi(payload);
-    } catch (err) {
-      if (err.server) throw err;           // Server hat klar abgelehnt: nicht wiederholen
-      return await callApi(payload);       // Netzwerkfehler: ein zweiter Versuch
-    }
-  }
-
   // ---------- Datei-Helfer ----------
-  function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result.split(",")[1]);
-      r.onerror = () => reject(new Error("Datei konnte nicht gelesen werden: " + file.name));
-      r.readAsDataURL(file);
-    });
-  }
-
   // Bilder vor dem Upload verkleinern (schnellerer Upload am Handy). Bei Problemen
   // (z. B. HEIC) wird das Original unverändert hochgeladen.
   function resizeImage(file) {
@@ -104,6 +70,7 @@
       btn.className = "remove";
       btn.textContent = "×";
       btn.addEventListener("click", () => {
+        if (busy) return;
         list.splice(i, 1);
         renderThumbs(list, container, kind);
       });
@@ -113,6 +80,7 @@
   }
 
   function handleFiles(fileList, list, container, kind, maxCount, maxMb) {
+    if (busy) return;
     const incoming = Array.from(fileList);
     for (const file of incoming) {
       if (list.length >= maxCount) {
@@ -123,7 +91,12 @@
         showUploadError(`"${file.name}" ist größer als ${maxMb} MB.`);
         continue;
       }
-      const entry = { file, previewUrl: kind === "image" ? URL.createObjectURL(file) : null };
+      const mime = kind === "video" ? videoType(file) : file.type;
+      if (kind === "video" && (!mime || !file.size)) {
+        showUploadError(`"${file.name}" ist kein lesbares Video.`);
+        continue;
+      }
+      const entry = { file, mime, uploadId: null, next: 0, done: false, previewUrl: kind === "image" ? URL.createObjectURL(file) : null };
       list.push(entry);
     }
     renderThumbs(list, container, kind);
@@ -248,47 +221,57 @@
       notes: fd.notes || "",
     };
 
+    busy = true;
     submitBtn.disabled = true;
     setProgress(3, "Sende Anfrage…");
 
-    try {
-      const init = await callApi({ action: "pubInit", contact, website: fd.website || "" });
-      const submissionId = init.submissionId;
-      const token = init.token;
+    // Fortschritt nach Datenmenge, damit ein langes Video nicht bei einer Zahl stehen bleibt
+    const all = [...images, ...videos];
+    const total = all.reduce((n, e) => n + e.file.size, 0) || 1;
+    const showSent = () => {
+      const sent = all.reduce((n, e) => n + (e.done ? e.file.size : e.next), 0);
+      const count = all.filter((e) => e.done).length;
+      setProgress(5 + (sent / total) * 88, `${count} von ${all.length} Dateien fertig (${Math.floor((sent / total) * 100)} %)…`);
+    };
+    const showWaiting = () => { statusMsg.textContent = "Verbindung unterbrochen, neuer Versuch…"; };
+    const startOver = () => { session = null; all.forEach(resetVideo); };
 
-      const allFiles = [
-        ...images.map((e) => ({ file: e.file, kind: "image" })),
-        ...videos.map((e) => ({ file: e.file, kind: "video" })),
-      ];
-      const total = allFiles.length;
-      for (let i = 0; i < total; i++) {
-        const entry = allFiles[i];
-        setProgress(5 + (i / total) * 85, `Lade Datei ${i + 1}/${total} hoch…`);
-        const file = entry.kind === "image" ? await resizeImage(entry.file) : entry.file;
-        const base64 = await fileToBase64(file);
-        await callApiRetry({
-          action: "pubUpload",
-          submissionId,
-          token,
-          file: {
-            filename: file.name,
-            mimeType: file.type || (entry.kind === "image" ? "image/jpeg" : "video/mp4"),
-            base64,
-            kind: entry.kind,
-          },
-        });
+    try {
+      if (session && sessionFor !== JSON.stringify(contact)) startOver(); // Kontakt wurde geändert
+      if (!session) {
+        const init = await api("pubInit", { contact, website: fd.website || "" });
+        session = { submissionId: init.submissionId, token: init.token };
+        sessionFor = JSON.stringify(contact);
       }
+      showSent();
+      for (const entry of images) {
+        if (entry.done) continue;
+        const file = await resizeImage(entry.file);
+        const base64 = await toBase64(file);
+        await withRetry(() => api("pubUpload", {
+          ...session,
+          file: { filename: file.name, mimeType: file.type || "image/jpeg", base64, kind: "image" },
+        }), showWaiting);
+        entry.done = true;
+        showSent();
+      }
+      for (const entry of videos) await sendVideo(session, entry, showSent, showWaiting);
 
       setProgress(95, "Schließe Anfrage ab…");
-      const fin = await callApi({ action: "pubFinalize", submissionId, token, formData: details });
+      const fin = await withRetry(() => api("pubFinalize", { ...session, formData: details }), showWaiting);
       setProgress(100, "Fertig!");
-      showThanks(fin.ref || submissionId, contact);
+      showThanks(fin.ref, contact);
     } catch (err) {
-      submitBtn.disabled = false;
+      if (isExpired(err)) startOver();
       progressTrack.style.display = "none";
       statusMsg.textContent = "";
-      submitError.textContent = "Senden fehlgeschlagen: " + err.message;
+      submitError.textContent = "Senden fehlgeschlagen: " + err.message.replace("Failed to fetch", "Keine Verbindung.");
       submitError.classList.add("show");
+    } finally {
+      busy = false;
+      submitBtn.disabled = false;
     }
   });
+
+  window.addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
 })();

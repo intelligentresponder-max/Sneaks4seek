@@ -1,21 +1,10 @@
 /* Sneaks4Seek – Video-Upload-Fenster
    Öffnet sich über jeden Knopf mit dem Attribut data-video-upload oder über
-   den Link-Zusatz #video. Große Videos gehen in 4-MB-Stücken an
-   apps-script/Code.gs + Video.gs (pubInit / pubVideoStart / pubVideoChunk / pubFinalize)
-   und landen im Google-Drive-Ordner der Anfrage.
-   APPS_SCRIPT_URL kommt aus assets/js/api.js. */
+   den Link-Zusatz #video. Braucht vorher api.js und upload-core.js. */
 (function () {
   "use strict";
 
-  const MAX_VIDEOS = 3;                 // gleich wie VIDEO_MAX_COUNT in Video.gs
-  const MAX_VIDEO_MB = 300;             // gleich wie VIDEO_MAX_MB
-  const CHUNK_BYTES = 4 * 1024 * 1024;  // gleich wie VIDEO_CHUNK
-  const RETRY_WAITS = [1000, 3000, 8000, 15000]; // Pausen bei Funkloch (ms)
-
-  const TYPES = {
-    mp4: "video/mp4", m4v: "video/x-m4v", mov: "video/quicktime", webm: "video/webm",
-    mkv: "video/x-matroska", "3gp": "video/3gpp", avi: "video/x-msvideo",
-  };
+  const { MAX_VIDEOS, MAX_VIDEO_MB, api, withRetry, sendVideo, resetVideo, isExpired, videoType } = window.S4SUpload;
 
   const dlg = document.createElement("dialog");
   dlg.className = "vu";
@@ -155,7 +144,7 @@
   function addFiles(files) {
     showError("");
     for (const file of Array.from(files)) {
-      const mime = /^video\//.test(file.type) ? file.type.split(";")[0] : TYPES[file.name.split(".").pop().toLowerCase()];
+      const mime = videoType(file);
       if (!mime) { showError(`„${file.name}“ ist kein Video.`); continue; }
       if (!file.size) { showError(`„${file.name}“ ist leer.`); continue; }
       if (file.size > MAX_VIDEO_MB * 1048576) { showError(`„${file.name}“ ist größer als ${MAX_VIDEO_MB} MB.`); continue; }
@@ -174,75 +163,8 @@
     if (!busy && !session) addFiles(e.dataTransfer.files);
   });
 
-  // ---------- Server ----------
-  async function api(action, payload) {
-    const res = await fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" }, // vermeidet CORS-Preflight
-      body: JSON.stringify({ action, ...payload }),
-    });
-    const data = await res.json();
-    if (data && data.error) {
-      const old = action.startsWith("pubVideo") && /Zugangscode/.test(data.error); // alter Code.gs kennt die Aktion nicht
-      const err = new Error(old ? "Der Video-Upload ist auf dem Server noch nicht freigeschaltet." : data.error);
-      err.server = true;
-      throw err;
-    }
-    return data;
-  }
-
-  // Bei Verbindungsproblemen mit Pausen wiederholen, klare Absagen sofort melden
-  async function withRetry(fn) {
-    for (let i = 0; ; i++) {
-      try {
-        return await fn();
-      } catch (err) {
-        if (err.server) throw err;
-        if (i >= RETRY_WAITS.length) throw new Error("Keine Verbindung. Tippe auf „Weiter hochladen“, es geht an derselben Stelle weiter.");
-        statusEl.textContent = "Verbindung unterbrochen, neuer Versuch …";
-        await new Promise((r) => setTimeout(r, RETRY_WAITS[i]));
-      }
-    }
-  }
-
-  function toBase64(blob) {
-    return new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result.split(",")[1]);
-      r.onerror = () => {
-        const err = new Error("Das Video konnte nicht gelesen werden. Bitte neu auswählen.");
-        err.server = true; // Wiederholen hilft hier nicht
-        reject(err);
-      };
-      r.readAsDataURL(blob);
-    });
-  }
-
-  async function uploadVideo(v) {
-    if (!v.uploadId) {
-      const start = await api("pubVideoStart", {
-        ...session, file: { filename: v.file.name, mimeType: v.mime, size: v.file.size },
-      });
-      v.uploadId = start.uploadId;
-    }
-    let stuck = 0;
-    while (!v.done) {
-      const before = v.next;
-      const res = await withRetry(async () => api("pubVideoChunk", {
-        ...session, uploadId: v.uploadId, offset: v.next,
-        base64: await toBase64(v.file.slice(v.next, v.next + CHUNK_BYTES)),
-      }));
-      v.next = res.next;
-      v.done = !!res.done;
-      showProgress();
-      // Drive nimmt gerade nichts an: kurz warten, nicht endlos weiterprobieren
-      if (!v.done && v.next <= before) {
-        if (++stuck > RETRY_WAITS.length) throw new Error("Google Drive antwortet gerade nicht. Bitte gleich noch einmal versuchen.");
-        await new Promise((r) => setTimeout(r, RETRY_WAITS[stuck - 1]));
-      } else {
-        stuck = 0;
-      }
-    }
+  function showWaiting() {
+    statusEl.textContent = "Verbindung unterbrochen, neuer Versuch …";
   }
 
   // ---------- Prüfen & Absenden ----------
@@ -290,18 +212,18 @@
         const init = await api("pubInit", { contact, website: val("website") });
         session = { submissionId: init.submissionId, token: init.token };
       }
-      for (const v of videos) if (!v.done) await uploadVideo(v);
+      for (const v of videos) await sendVideo(session, v, showProgress, showWaiting);
       statusEl.textContent = "Fast fertig …";
       const notes = "Video-Upload (" + videos.length + ")" + (val("notes") ? ": " + val("notes") : "");
-      const fin = await withRetry(() => api("pubFinalize", { ...session, formData: { notes } }));
+      const fin = await withRetry(() => api("pubFinalize", { ...session, formData: { notes } }), showWaiting);
       $(".vu-ref").textContent = fin.ref;
       form.hidden = true;
       done.hidden = false;
       done.querySelector("button").focus();
     } catch (err) {
-      if (err.server && /abgelaufen|abgebrochen/.test(err.message)) {
+      if (isExpired(err)) {
         session = null;
-        videos.forEach((v) => Object.assign(v, { uploadId: null, next: 0, done: false }));
+        videos.forEach(resetVideo);
       }
       showError(err.server || session ? err.message.replace("Failed to fetch", "Keine Verbindung.") : "Keine Verbindung. Bitte noch einmal versuchen.");
       statusEl.textContent = "";

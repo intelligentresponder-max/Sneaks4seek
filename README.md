@@ -9,7 +9,7 @@ Live (nach Aktivierung von GitHub Pages): `https://intelligentresponder-max.gith
 ```
 /
   index.html            Landing-Seite
-  onboarding/index.html Formular (Zugangscode-geschützt) + Upload bis 10 Bilder / 10 Videos (je max. 50 MB)
+  onboarding/index.html Formular (öffentlich, Kontakt Pflicht) + Upload bis 10 Bilder / 3 Videos (je max. 300 MB)
   success/index.html    Danke-Seite mit QR-Code
   assets/css/           Design-Tokens (theme.css) + Komponenten (components.css)
   assets/js/            api.js (Backend-Anbindung), onboarding.js (Formularlogik), qrcode.js
@@ -52,13 +52,12 @@ Der Code-Gate im Onboarding-Formular ist ein **Soft-Gate im Frontend** (blendet 
 Knopf „Video hochladen“ auf der Startseite, Direktlink: `https://intelligentresponder-max.github.io/Sneaks4seek/#video`
 
 - Bis zu 3 Videos, je max. 300 MB. Sie werden in 4-MB-Stücken übertragen und landen im Drive-Ordner der Anfrage (`S4S-…`).
-- Auf jeder Seite nutzbar: `video-upload.css`, `api.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
+- Auf jeder Seite nutzbar: `video-upload.css`, `api.js`, `upload-core.js` und `video-upload.js` einbinden, Knopf mit Attribut `data-video-upload`.
 - Backend: `Code.gs` und `Video.gs` als zwei Dateien einfügen, dann **Bereitstellungen verwalten → Bearbeiten → Neue Version**.
 - Das Google-Konto, unter dem das Skript läuft, braucht im Upload-Ordner Bearbeiter-Rechte, sonst kommt `Access denied: DriveApp`. Allgemeiner Zugriff bleibt auf „Eingeschränkt“.
-- Grenzen anpassen: `VIDEO_*` in `apps-script/Video.gs` und `MAX_*` in `assets/js/video-upload.js`.
+- Grenzen anpassen: `VIDEO_*` in `apps-script/Video.gs` und `MAX_*` in `assets/js/upload-core.js`.
 
 ## Limits
 
 - Bilder: max. 10, je max. 20 MB
-- Videos: max. 10, je max. 50 MB (anpassbar in `assets/js/onboarding.js`, Konstanten `MAX_*`)
-- Für größere Videos (>50 MB) müsste auf Chunk-Uploads oder einen anderen Storage-Dienst umgestellt werden.
+- Videos: max. 3, je max. 300 MB, in 4-MB-Stücken (`assets/js/upload-core.js` und `VIDEO_*` in `apps-script/Video.gs`)
